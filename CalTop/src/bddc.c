@@ -1361,8 +1361,8 @@ void bddc_capture_end(ITG *kon, ITG *ipkon, ITG ne, ITG *nactdof, ITG *mi, ITG n
     bs_g = (partial == 0) ? 3 : 1;
     if (bs_g == 3) {
       /* nodes numbered in the order they first appear in the element list
-         (fixed nodes left out); the METIS partition below uses the same
-         numbering (fast setup: compact subdomain numbering, block size 3) */
+         (fixed nodes left out; fast setup: compact subdomain numbering,
+         block size 3) */
       bd_nodeid = malloc(sizeof(int) * (size_t)nk);
       for (k = 0; k < nk; k++) bd_nodeid[k] = -1;
       for (e = 0; e < bd_nel; e++)
@@ -1407,16 +1407,16 @@ void bddc_capture_end(ITG *kon, ITG *ipkon, ITG ne, ITG *nactdof, ITG *mi, ITG n
   bd_part = calloc(bd_nel, sizeof(int));
   if (bd_size > 1) {
 #if defined(PETSC_HAVE_METIS)
-    idx_t ne_ = bd_nel, nn_ = bd_nodeid ? (idx_t)(neq / 3) : (idx_t)nk, ncommon = 3, np_ = bd_size, obj, *eptr, *eind, *ep, *npt, opt[METIS_NOPTIONS], q = 0;
+    idx_t ne_ = bd_nel, nn_ = (idx_t)nk, ncommon = 3, np_ = bd_size, obj, *eptr, *eind, *ep, *npt, opt[METIS_NOPTIONS], q = 0;
     eptr = malloc(sizeof(idx_t) * (bd_nel + 1)); eind = malloc(sizeof(idx_t) * bd_nn * (size_t)bd_nel);
     ep = malloc(sizeof(idx_t) * bd_nel); npt = malloc(sizeof(idx_t) * (nn_ + 1));
     eptr[0] = 0;
+    /* corner nodes only (fixed ones included): ncommon = 3 then means a
+       shared face. With all 10 C3D10 nodes, 3 shared nodes is already a
+       shared edge, so METIS "contiguous" subdomains could hang together by
+       edges only, leaving floating pieces (zero pivot in the deluxe Schur) */
     for (k = 0; k < bd_nel; k++) {
-      for (j = 0; j < bd_enope[bd_el[k]]; j++) {
-        ITG nd = kon[ipkon[bd_el[k]] + j] - 1;
-        if (!bd_nodeid) eind[q++] = nd;
-        else if (bd_nodeid[nd] >= 0) eind[q++] = bd_nodeid[nd];   /* fixed nodes left out */
-      }
+      for (j = 0; j < 4; j++) eind[q++] = kon[ipkon[bd_el[k]] + j] - 1;
       eptr[k + 1] = q;
     }
     METIS_SetDefaultOptions(opt);
